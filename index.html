@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deep Abyss – Login</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #020d14;
+    font-family: 'Inter', sans-serif;
+  }
+
+  /* ── CANVAS LAYER ── */
+  #ocean {
+    position: fixed; inset: 0; z-index: 0;
+  }
+
+  /* ── DEPTH OF FIELD BLUR OVERLAY ── */
+  .dof-overlay {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(ellipse 55% 55% at 50% 50%, transparent 40%, rgba(2,13,20,0.45) 100%);
+  }
+
+  /* ── GOD RAYS ── */
+  .god-rays {
+    position: fixed; inset: 0; z-index: 2; pointer-events: none;
+    overflow: hidden;
+  }
+  .god-rays::before {
+    content: '';
+    position: absolute; top: -20%; left: 50%;
+    width: 160%; height: 120%;
+    transform: translateX(-50%);
+    background: conic-gradient(
+      from 260deg at 50% 0%,
+      transparent 0deg, rgba(30,180,220,0.04) 4deg, transparent 8deg,
+      transparent 12deg, rgba(30,180,220,0.035) 16deg, transparent 20deg,
+      transparent 25deg, rgba(60,200,230,0.03) 28deg, transparent 32deg,
+      transparent 38deg, rgba(20,160,210,0.045) 42deg, transparent 46deg,
+      transparent 50deg, rgba(30,180,220,0.025) 54deg, transparent 58deg,
+      transparent 360deg
+    );
+    animation: rayPulse 14s ease-in-out infinite alternate;
+  }
+  @keyframes rayPulse {
+    0%   { opacity: 0.7; transform: translateX(-50%) scaleX(1); }
+    100% { opacity: 1;   transform: translateX(-50%) scaleX(1.08); }
+  }
+
+  /* ── CAUSTIC OVERLAY ── */
+  .caustics {
+    position: fixed; inset: 0; z-index: 3; pointer-events: none;
+    background-image:
+      radial-gradient(ellipse 3px 5px at 20% 30%, rgba(100,220,255,0.12) 0%, transparent 100%),
+      radial-gradient(ellipse 5px 3px at 70% 60%, rgba(100,220,255,0.10) 0%, transparent 100%),
+      radial-gradient(ellipse 4px 4px at 45% 80%, rgba(100,220,255,0.09) 0%, transparent 100%),
+      radial-gradient(ellipse 2px 6px at 85% 20%, rgba(100,220,255,0.08) 0%, transparent 100%);
+    background-size: 200px 200px;
+    animation: causticDrift 8s ease-in-out infinite alternate;
+  }
+  @keyframes causticDrift {
+    0%   { background-position: 0 0, 50px 30px, 20px 80px, 100px 10px; opacity: 0.8; }
+    100% { background-position: 30px 20px, 80px 60px, 50px 100px, 130px 40px; opacity: 1; }
+  }
+
+  /* ── SCENE WRAPPER ── */
+  .scene {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+    perspective: 1400px;
+    animation: cameraPush 30s ease-in-out infinite alternate;
+  }
+  @keyframes cameraPush {
+    0%   { perspective-origin: 52% 52%; }
+    100% { perspective-origin: 48% 48%; }
+  }
+
+  /* ── LOGIN CARD ── */
+  .login-card {
+    position: relative;
+    width: min(420px, 92vw);
+    padding: 44px 40px 38px;
+    border-radius: 28px;
+    background: linear-gradient(
+      145deg,
+      rgba(10, 40, 60, 0.72) 0%,
+      rgba(6, 22, 38, 0.65) 100%
+    );
+    border: 1px solid rgba(255, 80, 160, 0.35);
+    box-shadow:
+      0 0 0 1px rgba(255, 80, 160, 0.12),
+      0 0 60px rgba(255, 40, 120, 0.18),
+      0 0 120px rgba(255, 40, 120, 0.08),
+      inset 0 0 40px rgba(0, 180, 255, 0.04),
+      0 40px 80px rgba(0,0,0,0.6);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    transform-style: preserve-3d;
+    animation: cardFloat 7s ease-in-out infinite alternate, cardTilt 20s ease-in-out infinite alternate;
+    transform: translateZ(0px) rotateX(0deg) rotateY(0deg);
+  }
+  @keyframes cardFloat {
+    0%   { transform: translateY(0px) translateZ(30px); }
+    100% { transform: translateY(-14px) translateZ(40px); }
+  }
+  @keyframes cardTilt {
+    0%   { filter: none; }
+    50%  { filter: drop-shadow(0 0 25px rgba(255,60,140,0.25)); }
+    100% { filter: none; }
+  }
+
+  /* caustic shimmer ON the card */
+  .login-card::before {
+    content: '';
+    position: absolute; inset: 0; border-radius: 28px;
+    background: repeating-linear-gradient(
+      80deg,
+      transparent 0px,
+      rgba(100,220,255,0.04) 2px,
+      transparent 4px,
+      transparent 18px
+    );
+    background-size: 60px 60px;
+    animation: cardCaustic 9s ease-in-out infinite alternate;
+    pointer-events: none; z-index: 0;
+  }
+  @keyframes cardCaustic {
+    0%   { background-position: 0 0; opacity: 0.7; }
+    100% { background-position: 30px 20px; opacity: 1.0; }
+  }
+
+  /* neon border glow pulse */
+  .login-card::after {
+    content: '';
+    position: absolute; inset: -1px; border-radius: 29px;
+    background: transparent;
+    border: 1.5px solid rgba(255, 80, 160, 0.0);
+    box-shadow:
+      0 0 20px rgba(255,40,120,0.4),
+      inset 0 0 20px rgba(255,40,120,0.08);
+    animation: borderPulse 4s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes borderPulse {
+    0%, 100% { opacity: 0.6; }
+    50%       { opacity: 1.0; }
+  }
+
+  /* ── HEADER ── */
+  .card-header {
+    position: relative; z-index: 1; text-align: center; margin-bottom: 32px;
+  }
+  .bubble-icon {
+    width: 54px; height: 54px; margin: 0 auto 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255,100,160,0.3), rgba(0,60,100,0.6));
+    border: 1.5px solid rgba(255,80,160,0.6);
+    box-shadow: 0 0 20px rgba(255,40,120,0.4), inset 0 0 10px rgba(0,180,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    animation: iconPulse 3s ease-in-out infinite alternate;
+  }
+  @keyframes iconPulse {
+    0%   { box-shadow: 0 0 20px rgba(255,40,120,0.4), inset 0 0 10px rgba(0,180,255,0.1); }
+    100% { box-shadow: 0 0 35px rgba(255,40,120,0.65), inset 0 0 15px rgba(0,180,255,0.15); }
+  }
+  h1.title {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px; font-weight: 500; letter-spacing: 0.01em;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(255,60,140,0.5), 0 0 40px rgba(255,60,140,0.2);
+  }
+  h1.title span { color: #ff4080; }
+  .subtitle {
+    margin-top: 6px;
+    font-size: 12.5px; font-weight: 300; letter-spacing: 0.1em;
+    color: rgba(180,220,255,0.55);
+    text-transform: uppercase;
+  }
+
+  /* ── INPUT FIELDS ── */
+  .fields { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 16px; }
+  .field-wrap { position: relative; }
+  .field-label {
+    display: block; margin-bottom: 6px;
+    font-size: 11px; font-weight: 500; letter-spacing: 0.12em;
+    text-transform: uppercase; color: rgba(255,140,190,0.7);
+  }
+  .field-wrap input {
+    width: 100%; padding: 13px 16px 13px 44px;
+    background: rgba(0, 30, 55, 0.55);
+    border: 1px solid rgba(200, 60, 100, 0.35);
+    border-radius: 12px;
+    color: #e8f4ff;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px; font-weight: 300;
+    outline: none;
+    transition: border-color 0.3s, box-shadow 0.3s, background 0.3s;
+    backdrop-filter: blur(6px);
+  }
+  .field-wrap input::placeholder { color: rgba(200,140,200,0.45); font-weight: 300; }
+  .field-wrap input:focus {
+    border-color: rgba(255,60,120,0.75);
+    background: rgba(0, 40, 70, 0.65);
+    box-shadow: 0 0 0 3px rgba(255,40,100,0.12), 0 0 20px rgba(255,40,100,0.15);
+  }
+  .field-icon {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    font-size: 16px; opacity: 0.6; pointer-events: none;
+    margin-top: 10px;
+  }
+
+  /* ── DIVIDER ── */
+  .divider {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; gap: 12px;
+    margin: 22px 0 0;
+  }
+  .divider::before, .divider::after {
+    content: ''; flex: 1; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,80,160,0.3), transparent);
+  }
+  .divider span {
+    font-size: 11px; color: rgba(180,140,200,0.5);
+    letter-spacing: 0.08em;
+  }
+
+  /* ── LOGIN BUTTON ── */
+  .btn-login {
+    position: relative; z-index: 1;
+    width: 100%; margin-top: 20px; padding: 15px;
+    border: none; border-radius: 14px; cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px; font-weight: 600; letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #001a10;
+    background: linear-gradient(135deg, #00ff88 0%, #00cc60 50%, #00ff88 100%);
+    background-size: 200% 200%;
+    box-shadow:
+      0 0 30px rgba(0,255,120,0.55),
+      0 0 60px rgba(0,255,120,0.25),
+      0 4px 20px rgba(0,0,0,0.4),
+      inset 0 1px 0 rgba(255,255,255,0.3);
+    animation: btnGlow 2.5s ease-in-out infinite alternate, btnGradient 4s ease infinite;
+    transition: transform 0.15s, box-shadow 0.15s;
+    overflow: hidden;
+  }
+  .btn-login::before {
+    content: '';
+    position: absolute; inset: 0; border-radius: 14px;
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.15) 50%, transparent 100%);
+    transform: translateX(-100%);
+    animation: btnSheen 4s ease-in-out infinite;
+  }
+  @keyframes btnSheen {
+    0%, 60% { transform: translateX(-100%); }
+    80%      { transform: translateX(100%); }
+    100%     { transform: translateX(100%); }
+  }
+  @keyframes btnGlow {
+    0%   { box-shadow: 0 0 25px rgba(0,255,120,0.5), 0 0 50px rgba(0,255,120,0.2), 0 4px 20px rgba(0,0,0,0.4); }
+    100% { box-shadow: 0 0 45px rgba(0,255,120,0.8), 0 0 90px rgba(0,255,120,0.35), 0 4px 20px rgba(0,0,0,0.4); }
+  }
+  @keyframes btnGradient {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  .btn-login:hover   { transform: translateY(-2px); }
+  .btn-login:active  { transform: translateY(0); }
+
+  /* green reflection on card from button */
+  .btn-glow-reflection {
+    position: absolute; bottom: 0; left: 50%;
+    width: 80%; height: 40px;
+    transform: translateX(-50%) translateY(60%) scaleY(0.3);
+    background: radial-gradient(ellipse, rgba(0,255,100,0.18), transparent 70%);
+    filter: blur(8px);
+    pointer-events: none; z-index: 0;
+    animation: btnGlow 2.5s ease-in-out infinite alternate;
+  }
+
+  /* ── SOCIAL LOGIN ── */
+  .social-section {
+    position: relative; z-index: 1; margin-top: 20px;
+    display: flex; justify-content: center; gap: 14px;
+  }
+  .social-btn {
+    width: 46px; height: 46px; border-radius: 12px;
+    background: rgba(10,30,55,0.6);
+    border: 1px solid rgba(255,80,160,0.3);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 18px;
+    transition: border-color 0.25s, box-shadow 0.25s, transform 0.2s, background 0.25s;
+    color: rgba(255,140,200,0.8);
+    backdrop-filter: blur(8px);
+  }
+  .social-btn:hover {
+    border-color: rgba(255,80,160,0.75);
+    box-shadow: 0 0 18px rgba(255,60,140,0.4);
+    background: rgba(20,50,80,0.7);
+    transform: translateY(-2px);
+    color: #ff80c0;
+  }
+
+  /* ── FOOTER LINK ── */
+  .card-footer {
+    position: relative; z-index: 1;
+    text-align: center; margin-top: 22px;
+    font-size: 12px; color: rgba(150,180,220,0.5);
+  }
+  .card-footer a {
+    color: rgba(255,100,160,0.8); text-decoration: none;
+    transition: color 0.2s;
+  }
+  .card-footer a:hover { color: #ff80c0; }
+
+  /* ── DIGITAL PARTICLES CANVAS ── */
+  #particles { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+
+  /* ── CORNER DECORATIONS ── */
+  .corner-tl, .corner-br {
+    position: absolute;
+    width: 24px; height: 24px;
+    border-color: rgba(255,80,160,0.6);
+    border-style: solid;
+    z-index: 2; pointer-events: none;
+  }
+  .corner-tl { top: 12px; left: 12px; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+  .corner-br { bottom: 12px; right: 12px; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+  /* ── FORGOT PASS ── */
+  .forgot {
+    text-align: right; margin-top: 8px;
+    font-size: 11.5px;
+  }
+  .forgot a {
+    color: rgba(255,100,160,0.55); text-decoration: none;
+    transition: color 0.2s; letter-spacing: 0.05em;
+  }
+  .forgot a:hover { color: rgba(255,120,170,0.9); }
+</style>
+</head>
+<body>
+
+<!-- Ocean canvas (background creatures + particles) -->
+<canvas id="ocean"></canvas>
+
+<!-- God rays -->
+<div class="god-rays"></div>
+
+<!-- Caustic shimmer -->
+<div class="caustics"></div>
+
+<!-- Digital particles overlay -->
+<canvas id="particles"></canvas>
+
+<!-- Depth of field vignette -->
+<div class="dof-overlay"></div>
+
+<!-- LOGIN CARD -->
+<div class="scene">
+  <div class="login-card">
+    <div class="corner-tl"></div>
+    <div class="corner-br"></div>
+
+    <div class="card-header">
+      <div class="bubble-icon">🐚</div>
+      <h1 class="title">Welcome <span>Back</span></h1>
+      <p class="subtitle">Deep Abyss · Secure Portal</p>
+    </div>
+
+    <div class="fields">
+      <div class="field-wrap">
+        <label class="field-label" for="username">Username</label>
+        <span class="field-icon">🔱</span>
+        <input id="username" type="text" placeholder="Enter your username" autocomplete="username">
+      </div>
+      <div class="field-wrap">
+        <label class="field-label" for="password">Password</label>
+        <span class="field-icon">🔒</span>
+        <input id="password" type="password" placeholder="••••••••••••" autocomplete="current-password">
+      </div>
+      <div class="forgot"><a href="#">Forgot password?</a></div>
+    </div>
+
+    <div class="divider"><span>or sign in with</span></div>
+
+    <button class="btn-login">Dive In</button>
+    <div class="btn-glow-reflection"></div>
+
+    <div class="social-section">
+      <button class="social-btn" title="Google">G</button>
+      <button class="social-btn" title="Apple">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11"/>
+        </svg>
+      </button>
+      <button class="social-btn" title="Wallet">⬡</button>
+    </div>
+
+    <p class="card-footer">New to the depths? <a href="#">Create account</a></p>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   OCEAN CANVAS — creatures, bubbles, particles
+   ═══════════════════════════════════════════ */
+const canvas = document.getElementById('ocean');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const W = () => canvas.width;
+const H = () => canvas.height;
+
+/* ── BIOLUMINESCENT PARTICLES ── */
+const BIO_COUNT = 180;
+const bioParticles = Array.from({ length: BIO_COUNT }, () => ({
+  x: Math.random(), y: Math.random(),
+  r: Math.random() * 2.5 + 0.5,
+  vx: (Math.random() - 0.5) * 0.00015,
+  vy: -(Math.random() * 0.0003 + 0.0001),
+  hue: Math.random() < 0.5 ? Math.random() * 40 + 170 : Math.random() * 30 + 300,
+  alpha: Math.random() * 0.6 + 0.2,
+  flicker: Math.random() * Math.PI * 2,
+  flickerSpeed: Math.random() * 0.03 + 0.01
+}));
+
+/* ── BUBBLES ── */
+const BUBBLE_COUNT = 55;
+const bubbles = Array.from({ length: BUBBLE_COUNT }, () => ({
+  x: Math.random(),
+  y: Math.random() * 1.5 + 0.5,
+  r: Math.random() * 6 + 2,
+  vy: Math.random() * 0.0008 + 0.0003,
+  wobble: Math.random() * Math.PI * 2,
+  wobbleSpeed: Math.random() * 0.02 + 0.005,
+  alpha: Math.random() * 0.25 + 0.08
+}));
+
+/* ── MANTA RAY ── */
+const manta = {
+  x: -0.3, y: 0.42,
+  vx: 0.0008, vy: 0,
+  wingPhase: 0, wavePhase: 0,
+  size: 0.18
+};
+
+/* ── SEA TURTLE ── */
+const turtle = {
+  x: 1.2, y: 0.62,
+  vx: -0.0004, vy: 0,
+  flipperPhase: 0,
+  size: 0.07
+};
+
+/* ── JELLYFISH ── */
+const jellyfish = [
+  { x: 0.18, y: 0.25, size: 0.065, phase: 0, speed: 0.018, hue: 320, drift: 0.00012 },
+  { x: 0.78, y: 0.32, size: 0.055, phase: 1.5, speed: 0.022, hue: 340, drift: -0.00010 },
+  { x: 0.55, y: 0.15, size: 0.045, phase: 3.0, speed: 0.016, hue: 305, drift: 0.00008 }
+];
+
+/* ── SEAWEED / CORAL positions ── */
+const seaweed = Array.from({ length: 14 }, (_, i) => ({
+  x: i / 13,
+  segments: Math.floor(Math.random() * 5) + 5,
+  height: Math.random() * 0.08 + 0.06,
+  phase: Math.random() * Math.PI * 2,
+  speed: Math.random() * 0.015 + 0.01,
+  color: Math.random() < 0.55 ? '#1a8c3a' : '#0f6b2d'
+}));
+
+const corals = Array.from({ length: 9 }, (_, i) => ({
+  x: (i + 0.5) / 9,
+  branches: Math.floor(Math.random() * 3) + 3,
+  height: Math.random() * 0.07 + 0.04,
+  color: `hsl(${Math.random() * 25 + 345}, 85%, ${Math.random() * 15 + 45}%)`
+}));
+
+let t = 0;
+
+/* ══ DRAW FUNCTIONS ══ */
+
+function drawBackground() {
+  const grad = ctx.createLinearGradient(0, 0, 0, H());
+  grad.addColorStop(0, '#021520');
+  grad.addColorStop(0.3, '#031d2c');
+  grad.addColorStop(0.7, '#041522');
+  grad.addColorStop(1, '#060d18');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W(), H());
+}
+
+function drawGodRays() {
+  const cx = W() * 0.5;
+  const rays = [
+    { angle: -0.22, width: 0.04, alpha: 0.035 },
+    { angle: -0.08, width: 0.025, alpha: 0.045 },
+    { angle:  0.05, width: 0.035, alpha: 0.03 },
+    { angle:  0.18, width: 0.02,  alpha: 0.04 },
+    { angle:  0.32, width: 0.03,  alpha: 0.025 },
+  ];
+  rays.forEach(r => {
+    const pulse = 0.7 + 0.3 * Math.sin(t * 0.5 + r.angle * 10);
+    const len = H() * 1.2;
+    const spread = W() * r.width;
+    const ax = cx + Math.sin(r.angle - 0.15) * spread;
+    const bx = cx + Math.sin(r.angle + 0.15) * spread;
+    const grad = ctx.createLinearGradient(cx, -50, cx, len);
+    grad.addColorStop(0, `rgba(60,190,230,${r.alpha * pulse})`);
+    grad.addColorStop(0.6, `rgba(40,160,210,${r.alpha * 0.4 * pulse})`);
+    grad.addColorStop(1, 'rgba(30,140,200,0)');
+    ctx.beginPath();
+    ctx.moveTo(cx, -50);
+    ctx.lineTo(ax + W() * Math.sin(r.angle) * 0.5, len);
+    ctx.lineTo(bx + W() * Math.sin(r.angle) * 0.5, len);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+  });
+}
+
+function drawBioParticles() {
+  bioParticles.forEach(p => {
+    p.flicker += p.flickerSpeed;
+    p.x += p.vx + Math.sin(t * 0.3 + p.flicker) * 0.00008;
+    p.y += p.vy;
+    if (p.y < -0.05) { p.y = 1.05; p.x = Math.random(); }
+    if (p.x < 0) p.x = 1; if (p.x > 1) p.x = 0;
+    const alpha = p.alpha * (0.6 + 0.4 * Math.sin(p.flicker));
+    const grd = ctx.createRadialGradient(p.x * W(), p.y * H(), 0, p.x * W(), p.y * H(), p.r * 3);
+    grd.addColorStop(0, `hsla(${p.hue},80%,75%,${alpha})`);
+    grd.addColorStop(1, 'transparent');
+    ctx.beginPath();
+    ctx.arc(p.x * W(), p.y * H(), p.r * 3, 0, Math.PI * 2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+  });
+}
+
+function drawBubbles() {
+  bubbles.forEach(b => {
+    b.wobble += b.wobbleSpeed;
+    b.y -= b.vy;
+    b.x += Math.sin(b.wobble) * 0.0003;
+    if (b.y < -0.05) { b.y = 1.1; b.x = Math.random(); }
+    const px = b.x * W(), py = b.y * H();
+    ctx.beginPath();
+    ctx.arc(px, py, b.r, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(140,220,255,${b.alpha})`;
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    // highlight
+    ctx.beginPath();
+    ctx.arc(px - b.r * 0.3, py - b.r * 0.3, b.r * 0.25, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(200,240,255,${b.alpha * 0.7})`;
+    ctx.fill();
+  });
+}
+
+function drawMantaRay() {
+  manta.x += manta.vx;
+  manta.wingPhase += 0.025;
+  manta.wavePhase += 0.018;
+  if (manta.x > 1.35) { manta.x = -0.35; manta.y = 0.3 + Math.random() * 0.25; }
+
+  const cx = manta.x * W();
+  const cy = (manta.y + Math.sin(manta.wavePhase) * 0.025) * H();
+  const sw = manta.size * W();
+  const wingBeat = Math.sin(manta.wingPhase) * 0.22;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // body shadow
+  const bodyGrd = ctx.createRadialGradient(0, 0, 0, 0, 0, sw * 0.45);
+  bodyGrd.addColorStop(0, 'rgba(20,50,80,0.7)');
+  bodyGrd.addColorStop(1, 'rgba(10,30,55,0)');
+
+  // left wing
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-sw * 0.3, -sw * (0.08 + wingBeat), -sw * 0.85, -sw * (0.04 + wingBeat * 0.6), -sw * 0.95, sw * 0.02);
+  ctx.bezierCurveTo(-sw * 0.85, sw * 0.08, -sw * 0.3, sw * 0.06, 0, 0);
+
+  // right wing
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(sw * 0.3, -sw * (0.08 + wingBeat), sw * 0.85, -sw * (0.04 + wingBeat * 0.6), sw * 0.95, sw * 0.02);
+  ctx.bezierCurveTo(sw * 0.85, sw * 0.08, sw * 0.3, sw * 0.06, 0, 0);
+
+  const mantaGrd = ctx.createLinearGradient(0, -sw * 0.1, 0, sw * 0.1);
+  mantaGrd.addColorStop(0, 'rgba(15,45,75,0.85)');
+  mantaGrd.addColorStop(1, 'rgba(8,28,52,0.7)');
+  ctx.fillStyle = mantaGrd;
+  ctx.fill();
+
+  // body
+  ctx.beginPath();
+  ctx.ellipse(0, 0, sw * 0.12, sw * 0.055, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(12,38,65,0.9)';
+  ctx.fill();
+
+  // tail
+  ctx.beginPath();
+  ctx.moveTo(sw * 0.1, 0);
+  ctx.quadraticCurveTo(sw * 0.25, sw * 0.06, sw * 0.32, sw * 0.01);
+  ctx.strokeStyle = 'rgba(20,55,90,0.7)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // cephalic fin highlights
+  ctx.beginPath();
+  ctx.moveTo(-sw * 0.04, -sw * 0.02);
+  ctx.quadraticCurveTo(-sw * 0.08, -sw * 0.05, -sw * 0.06, -sw * 0.04);
+  ctx.moveTo(sw * 0.04, -sw * 0.02);
+  ctx.quadraticCurveTo(sw * 0.08, -sw * 0.05, sw * 0.06, -sw * 0.04);
+  ctx.strokeStyle = 'rgba(30,75,110,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // eye
+  ctx.beginPath();
+  ctx.arc(-sw * 0.06, -sw * 0.01, sw * 0.008, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(200,230,255,0.6)';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawSeaTurtle() {
+  turtle.x += turtle.vx;
+  turtle.flipperPhase += 0.03;
+  if (turtle.x < -0.25) { turtle.x = 1.25; turtle.y = 0.55 + Math.random() * 0.15; }
+
+  const cx = turtle.x * W();
+  const cy = (turtle.y + Math.sin(turtle.flipperPhase * 0.4) * 0.015) * H();
+  const sz = turtle.size * W();
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(-1, 1); // facing left
+
+  // shell base
+  const shellGrd = ctx.createRadialGradient(0, -sz * 0.05, 0, 0, 0, sz * 0.42);
+  shellGrd.addColorStop(0, 'rgba(55,110,45,0.95)');
+  shellGrd.addColorStop(0.6, 'rgba(35,80,28,0.9)');
+  shellGrd.addColorStop(1, 'rgba(20,55,15,0.8)');
+  ctx.beginPath();
+  ctx.ellipse(0, 0, sz * 0.38, sz * 0.28, 0, 0, Math.PI * 2);
+  ctx.fillStyle = shellGrd;
+  ctx.fill();
+
+  // shell pattern hexagons
+  const hexes = [[0,0,sz*0.12],[sz*0.16,-sz*0.06,sz*0.08],[sz*0.16,sz*0.06,sz*0.08],
+                 [-sz*0.16,-sz*0.06,sz*0.08],[-sz*0.16,sz*0.06,sz*0.08]];
+  hexes.forEach(([hx,hy,hr]) => {
+    ctx.beginPath();
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3-Math.PI/6;
+      if(i===0) ctx.moveTo(hx+Math.cos(a)*hr,hy+Math.sin(a)*hr);
+      else ctx.lineTo(hx+Math.cos(a)*hr,hy+Math.sin(a)*hr);
+    }
+    ctx.closePath();
+    ctx.strokeStyle='rgba(20,55,15,0.6)';
+    ctx.lineWidth=1;
+    ctx.stroke();
+    ctx.fillStyle='rgba(65,125,50,0.3)';
+    ctx.fill();
+  });
+
+  // flippers
+  const fp = Math.sin(turtle.flipperPhase);
+  [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(([sx2,sy2],i)=>{
+    const phase = i<2 ? fp : -fp;
+    ctx.beginPath();
+    ctx.ellipse(sx2*sz*0.3, sy2*sz*0.18, sz*0.15, sz*0.07, phase*0.4+sx2*sy2*0.2, 0, Math.PI*2);
+    ctx.fillStyle='rgba(40,90,30,0.85)';
+    ctx.fill();
+  });
+
+  // head
+  ctx.beginPath();
+  ctx.ellipse(sz*0.42, 0, sz*0.12, sz*0.09, 0, 0, Math.PI*2);
+  ctx.fillStyle='rgba(50,100,38,0.9)';
+  ctx.fill();
+  // eye
+  ctx.beginPath();
+  ctx.arc(sz*0.50, -sz*0.03, sz*0.018, 0, Math.PI*2);
+  ctx.fillStyle='rgba(180,220,160,0.8)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(sz*0.51, -sz*0.03, sz*0.009, 0, Math.PI*2);
+  ctx.fillStyle='#001a00';
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawJellyfish(jf) {
+  jf.phase += jf.speed;
+  jf.x += jf.drift + Math.sin(jf.phase * 0.3) * 0.0001;
+  if (jf.x > 1.1) jf.x = -0.1;
+  if (jf.x < -0.1) jf.x = 1.1;
+
+  const cx = jf.x * W();
+  const cy = (jf.y + Math.sin(jf.phase * 0.25) * 0.03) * H();
+  const sz = jf.size * W();
+  const pulse = 0.85 + 0.15 * Math.sin(jf.phase);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // bell
+  const bellGrd = ctx.createRadialGradient(0, 0, 0, 0, 0, sz * pulse);
+  bellGrd.addColorStop(0, `hsla(${jf.hue},90%,75%,0.55)`);
+  bellGrd.addColorStop(0.5, `hsla(${jf.hue},80%,55%,0.30)`);
+  bellGrd.addColorStop(1, `hsla(${jf.hue},70%,45%,0.05)`);
+  ctx.beginPath();
+  ctx.arc(0, 0, sz * pulse, Math.PI, 0);
+  ctx.bezierCurveTo(sz*pulse*0.8, sz*0.15*pulse, -sz*pulse*0.8, sz*0.15*pulse, -sz*pulse, 0);
+  ctx.fillStyle = bellGrd;
+  ctx.fill();
+
+  // inner glow
+  const innerGrd = ctx.createRadialGradient(0,-sz*0.15*pulse,0,0,-sz*0.05*pulse,sz*0.5*pulse);
+  innerGrd.addColorStop(0, `hsla(${jf.hue+15},100%,85%,0.6)`);
+  innerGrd.addColorStop(1, 'transparent');
+  ctx.beginPath();
+  ctx.arc(0, -sz*0.1*pulse, sz*0.5*pulse, Math.PI, 0);
+  ctx.fillStyle = innerGrd;
+  ctx.fill();
+
+  // tentacles
+  const tentCount = 8;
+  for (let i = 0; i < tentCount; i++) {
+    const tx = (i / (tentCount - 1) - 0.5) * sz * 1.6 * pulse;
+    ctx.beginPath();
+    ctx.moveTo(tx, 0);
+    for (let s = 0; s < 8; s++) {
+      const sy2 = (s + 1) * sz * 0.18;
+      const sx2 = tx + Math.sin(jf.phase + s * 0.8 + i * 0.5) * sz * 0.08;
+      ctx.lineTo(sx2, sy2);
+    }
+    ctx.strokeStyle = `hsla(${jf.hue},70%,70%,${0.3 - i * 0.01})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawSeabed() {
+  // sand gradient
+  const sandGrd = ctx.createLinearGradient(0, H() * 0.82, 0, H());
+  sandGrd.addColorStop(0, 'rgba(5,22,38,0)');
+  sandGrd.addColorStop(0.3, 'rgba(8,28,45,0.9)');
+  sandGrd.addColorStop(1, 'rgba(5,18,30,1)');
+  ctx.fillStyle = sandGrd;
+  ctx.fillRect(0, H() * 0.82, W(), H() * 0.18);
+
+  // coral formations
+  corals.forEach(c => {
+    const bx = c.x * W();
+    const by = H() * 0.9;
+    const bh = c.height * H();
+    ctx.strokeStyle = c.color;
+    ctx.lineWidth = 3;
+    for (let b = 0; b < c.branches; b++) {
+      const angle = (b / (c.branches - 1) - 0.5) * Math.PI * 0.6 - Math.PI / 2;
+      const branchLen = bh * (0.6 + Math.random() * 0.4);
+      const ex = bx + Math.cos(angle) * branchLen;
+      const ey = by + Math.sin(angle) * branchLen;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(ex, ey);
+      ctx.lineWidth = 2.5 + (c.branches - b) * 0.5;
+      ctx.stroke();
+      // tiny buds
+      ctx.beginPath();
+      ctx.arc(ex, ey, 3, 0, Math.PI * 2);
+      ctx.fillStyle = c.color;
+      ctx.fill();
+    }
+  });
+
+  // seaweed
+  seaweed.forEach(sw2 => {
+    sw2.phase += sw2.speed;
+    const bx = sw2.x * W();
+    const by = H() * 0.91;
+    const segLen = (sw2.height * H()) / sw2.segments;
+
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    let px2 = bx, py2 = by;
+    for (let s = 0; s < sw2.segments; s++) {
+      const sway = Math.sin(sw2.phase + s * 0.7) * 6;
+      const nx = px2 + sway;
+      const ny = py2 - segLen;
+      ctx.lineTo(nx, ny);
+      px2 = nx; py2 = ny;
+    }
+    ctx.strokeStyle = sw2.color;
+    ctx.lineWidth = 2.5 + Math.sin(sw2.phase) * 0.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = 0.75;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
+}
+
+/* ═══════════════════════════════════════════
+   PARTICLE CANVAS — digital particles
+   ═══════════════════════════════════════════ */
+const pCanvas = document.getElementById('particles');
+const pCtx = pCanvas.getContext('2d');
+pCanvas.width = window.innerWidth;
+pCanvas.height = window.innerHeight;
+window.addEventListener('resize', () => {
+  pCanvas.width = window.innerWidth;
+  pCanvas.height = window.innerHeight;
+});
+
+const DIGI_COUNT = 80;
+const digiParticles = Array.from({ length: DIGI_COUNT }, () => ({
+  x: Math.random() * window.innerWidth,
+  y: Math.random() * window.innerHeight,
+  vx: (Math.random() - 0.5) * 0.35,
+  vy: (Math.random() - 0.5) * 0.35 - 0.1,
+  alpha: Math.random() * 0.5 + 0.1,
+  r: Math.random() * 1.8 + 0.4,
+  hue: Math.random() < 0.5 ? 320 : (Math.random() < 0.5 ? 180 : 130),
+  life: Math.random()
+}));
+
+function drawDigiParticles() {
+  pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+  digiParticles.forEach(p => {
+    p.life += 0.004;
+    if (p.life > 1) {
+      p.life = 0;
+      p.x = Math.random() * pCanvas.width;
+      p.y = Math.random() * pCanvas.height;
+      p.alpha = Math.random() * 0.5 + 0.1;
+    }
+    p.x += p.vx;
+    p.y += p.vy;
+    const a = p.alpha * Math.sin(p.life * Math.PI);
+    pCtx.beginPath();
+    pCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    pCtx.fillStyle = `hsla(${p.hue},80%,70%,${a})`;
+    pCtx.fill();
+  });
+}
+
+/* ═══════════════════════════════════════════
+   RENDER LOOP
+   ═══════════════════════════════════════════ */
+function render() {
+  t += 0.016;
+  ctx.clearRect(0, 0, W(), H());
+
+  drawBackground();
+  drawGodRays();
+  drawBioParticles();
+  drawSeabed();
+  drawMantaRay();
+  drawSeaTurtle();
+  jellyfish.forEach(drawJellyfish);
+  drawBubbles();
+  drawDigiParticles();
+
+  requestAnimationFrame(render);
+}
+render();
+
+/* ── 3D CARD PARALLAX on mouse move ── */
+const card = document.querySelector('.login-card');
+document.addEventListener('mousemove', e => {
+  const mx = (e.clientX / window.innerWidth - 0.5) * 2;
+  const my = (e.clientY / window.innerHeight - 0.5) * 2;
+  const ry = mx * 8;
+  const rx = -my * 5;
+  card.style.transform = `translateY(${-7 + Math.sin(Date.now()/700)*7}px) translateZ(35px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+});
+</script>
+</body>
+</html>
